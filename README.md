@@ -6,12 +6,12 @@ Aplicación web desarrollada en **Python** utilizando **Streamlit** para la inte
 
 ## ✨ Características Principales
 - **Roles de Usuario:**
-  - **Cliente:** Registro de cuentas, visualización de catálogo de productos con imágenes, realización de pedidos, seguimiento en tiempo real y descarga de comprobantes en formato TXT.
+  - **Cliente:** Registro de cuentas, visualización de catálogo de productos con imágenes, realización de pedidos y descarga de comprobantes en formato TXT.
   - **Vendedor (Restaurante):** Gestión de menús, subida de fotografías de platos mediante `st.file_uploader`, control de comandas y actualización de estados de pedidos.
   - **Repartidor:** Monitoreo de envíos activos y confirmación de entregas con efectos visuales.
-  - **Administrador:** Panel de control global con altas/bajas de locales, cuentas de usuarios, asignación de envíos (RF-04), indicadores clave de rendimiento (KPIs), gráficos estadísticos y exportación de reportes operativos en formato CSV.
-- **Notificaciones In-App (RF-10):** Alertas visuales flotantes (`st.toast`) para mantener al usuario informado sobre los cambios de estado en sus pedidos.
-- **Buscadores en Tiempo Real:** Filtros inteligentes integrados en todos los módulos administrativos.
+  - **Administrador:** Panel de control global de locales, cuentas de usuarios y exportación de reportes operativos en formato CSV.
+- **Notificaciones In-App:** Alertas visuales flotantes (`st.toast`) para mantener al usuario informado sobre los cambios de estado en sus pedidos.
+
 
 ## 🛠️ Tecnologías Utilizadas
 - **Python**
