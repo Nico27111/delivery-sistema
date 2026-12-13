@@ -62,12 +62,175 @@ def validar_login_directo(nombre_o_correo, password):
         print(f"Error en login: {e}")
         return None
 
-def registrar_usuario_directo(nombre, correo, password, tipo_rol):
+def registrar_repartidor(nombre, telefono, correo, password):
+    try:
+        conn = sqlite3.connect("delivery_app.db")
+        cursor = conn.cursor()
+
+        # Verificar si el usuario ya existe
+        cursor.execute(
+            "SELECT id FROM usuarios WHERE username = ?",
+            (nombre,)
+        )
+
+        if cursor.fetchone():
+            conn.close()
+            return False, "El usuario ya existe"
+
+        # Hash de contraseña
+      # pass_hashed = generar_hash(password)
+
+        # Registrar repartidor
+        cursor.execute("""
+            INSERT INTO repartidores
+            (nombre, telefono, correo)
+            VALUES (?, ?, ?)
+        """, (
+            nombre,
+            telefono,
+            correo
+        ))
+
+        repartidor_id = cursor.lastrowid
+
+        # Registrar usuario
+        cursor.execute("""
+            INSERT INTO usuarios
+            (username, password, rol, repartidor_id)
+            VALUES (?, ?, ?, ?)
+        """, (
+            nombre,
+            password,
+            "Repartidor",
+            repartidor_id
+        ))
+
+        conn.commit()
+        conn.close()
+
+        return True, "Repartidor registrado correctamente"
+
+    except sqlite3.Error as e:
+        return False, f"Error en la base de datos: {e}"
+def registrar_Administrador(nombre, telefono, correo, password):
+    try:
+        conn = sqlite3.connect("delivery_app.db")
+        cursor = conn.cursor()
+
+        # Verificar si el usuario ya existe
+        cursor.execute(
+            "SELECT id FROM usuarios WHERE username = ?",
+            (nombre,)
+        )
+
+        if cursor.fetchone():
+            conn.close()
+            return False, "El usuario ya existe"
+      
+        # Registrar usuario
+        cursor.execute("""
+            INSERT INTO usuarios
+            (username, password, rol)
+            VALUES (?, ?, ?)
+        """, (
+            nombre,
+            password,
+            "Administrador"
+        ))
+
+        conn.commit()
+        conn.close()
+
+        return True, "Administrador registrado correctamente"
+
+    except sqlite3.Error as e:
+        return False, f"Error en la base de datos: {e}"
+def registrar_restaurante(
+    nombre_usuario,
+    password,
+    nombre_restaurante,
+    direccion="",
+    telefono="",
+    categoria="General",
+    tipo_cocina="General",
+    hora_apertura="08:00",
+    hora_cierre="23:00"
+):
     try:
         conexion = obtener_conexion()
         cursor = conexion.cursor()
 
         # Verificar usuario existente
+        cursor.execute(
+            "SELECT id FROM usuarios WHERE username = ?",
+            (nombre_usuario,)
+        )
+
+        if cursor.fetchone():
+            conexion.close()
+            return False, "El usuario ya existe."
+
+        # Contraseña encriptada
+        pass_hashed = hashlib.sha256(
+            password.encode()
+        ).hexdigest()
+
+        # Crear restaurante
+        cursor.execute("""
+            INSERT INTO restaurantes
+            (
+                nombre,
+                direccion,
+                telefono,
+                categoria,
+                tipo_cocina,
+                hora_apertura,
+                hora_cierre
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            nombre_restaurante,
+            direccion,
+            telefono,
+            categoria,
+            tipo_cocina,
+            hora_apertura,
+            hora_cierre
+        ))
+
+        restaurante_id = cursor.lastrowid
+
+        # Crear usuario asociado
+        cursor.execute("""
+            INSERT INTO usuarios
+            (
+                username,
+                password,
+                rol,
+                restaurante_id
+            )
+            VALUES (?, ?, ?, ?)
+        """, (
+            nombre_usuario,
+            pass_hashed,
+            "Restaurante",
+            restaurante_id
+        ))
+
+        conexion.commit()
+        conexion.close()
+
+        return True, "Restaurante registrado correctamente."
+
+    except Exception as e:
+        return False, f"Error en la base de datos: {e}"
+
+def registrar_cliente(nombre, password, telefono="", direccion=""):
+    try:
+        conexion = obtener_conexion()
+        cursor = conexion.cursor()
+
+        # Verificar si ya existe el usuario
         cursor.execute(
             "SELECT id FROM usuarios WHERE username = ?",
             (nombre,)
@@ -82,21 +245,36 @@ def registrar_usuario_directo(nombre, correo, password, tipo_rol):
             password.encode()
         ).hexdigest()
 
-        # Insertar usuario
+        # Crear cliente
         cursor.execute("""
-            INSERT INTO usuarios
-            (username, password, rol)
+            INSERT INTO clientes
+            (nombre, telefono, direccion)
             VALUES (?, ?, ?)
         """, (
             nombre,
+            telefono,
+            direccion
+        ))
+
+        # Obtener ID generado
+        cliente_id = cursor.lastrowid
+
+        # Crear usuario vinculado al cliente
+        cursor.execute("""
+            INSERT INTO usuarios
+            (username, password, rol, cliente_id)
+            VALUES (?, ?, ?, ?)
+        """, (
+            nombre,
             pass_hashed,
-            tipo_rol
+            "Cliente",
+            cliente_id
         ))
 
         conexion.commit()
         conexion.close()
 
-        return True, "Registro exitoso."
+        return True, "Cliente registrado correctamente."
 
     except Exception as e:
         return False, f"Error en la base de datos: {e}"
@@ -115,9 +293,9 @@ def mostrar_recibo_pedido(id):
     
     cursor.execute("""
         SELECT pr.nombre, dp.cantidad, dp.subtotal
-        FROM detalle_pedidos dp
-        JOIN productos pr ON dp.producto_id = pr.id
-        WHERE dp.id = ?
+        FROM detalle_pedido dp
+        JOIN productos pr ON dp.id_producto = pr.id
+        WHERE dp.id_detalle = ?
     """, (id,))
     detalles = cursor.fetchall()
     conexion.close()
@@ -194,55 +372,63 @@ if not st.session_state["usuario_autenticado"]:
         nuevo_pass = st.text_input("Contraseña", type="password", key="reg_pass")
         nueva_dir = st.text_input("Dirección Predeterminada", key="reg_dir")
         nuevo_tel = st.text_input("Teléfono", key="reg_tel")
-
+     
         if st.button("Registrarse como Cliente"):
+            st.write("usuario Cliente =", repr(nuevo_user))
+            st.write("correo =", repr(nuevo_correo))
+            st.write("password =", repr(nuevo_pass))
             if nuevo_user and nuevo_correo and nuevo_pass:
-                exito, mensaje = registrar_usuario_directo(
-                    nuevo_user, nuevo_correo, nuevo_pass, "Cliente", nueva_dir, nuevo_tel
-                )
+                exito, mensaje = registrar_cliente(
+                                    nuevo_user,
+                                    nuevo_pass,
+                                    nuevo_tel,
+                                    nueva_dir
+                                )
                 if exito:
                     st.success("¡Cuenta de cliente creada con éxito! Ya puedes iniciar sesión.")
                 else:
                     st.error(mensaje)
-            else:
-                st.warning("Por favor, complete los campos obligatorios para registrarse.")
+        else:
+            st.warning("Por favor, complete los campos obligatorios para registrarse.")
 
     with tab3:
-        st.subheader("Registro de Nuevo Restaurante / Comercio")
-        st.info("Registra tu local para comenzar a recibir pedidos y administrar tu menú.")
-        
-        rest_user = st.text_input("Nombre del Restaurante / Usuario", key="reg_rest_user")
-        rest_correo = st.text_input("Correo Electrónico", key="reg_rest_correo")
-        rest_pass = st.text_input("Contraseña", type="password", key="reg_rest_pass")
-        rest_dir = st.text_input("Dirección del Local", key="reg_rest_dir")
-        rest_tel = st.text_input("Teléfono de Contacto", key="reg_rest_tel")
-        rest_tipo = st.text_input("Tipo de Cocina (Ej. Pizzería, Hamburguesas, Sushi)", key="reg_rest_tipo")
-        rest_hap = st.text_input("Hora de Apertura (Ej. 08:00)", value="08:00", key="reg_rest_hap")
-        rest_hci = st.text_input("Hora de Cierre (Ej. 23:59)", value="23:59", key="reg_rest_hci")
-        print("Usuario:", repr(rest_user))
-        print("Correo:", repr(rest_correo))
-        print("Pass:", repr(rest_pass))
-        if st.button("Registrar mi Restaurante"):
-            if rest_user and rest_correo and "1234":
-                exito, mensaje = registrar_usuario_directo(
-                    rest_user, rest_correo, "1234", "Restaurante"
+       st.info("Registra tu local para comenzar a recibir pedidos y administrar tu menú.")
+       rest_user = st.text_input("Nombre del Restaurante / Usuario", key="reg_rest_user")
+       rest_correo = st.text_input("Correo Electrónico", key="reg_rest_correo")
+       rest_pass = st.text_input("Contraseña", type="password", key="reg_rest_pass")
+       rest_dir = st.text_input("Dirección del Local", key="reg_rest_dir")
+       rest_tel = st.text_input("Teléfono de Contacto", key="reg_rest_tel")
+       rest_tipo = st.text_input("Tipo de Cocina (Ej. Pizzería, Hamburguesas, Sushi)", key="reg_rest_tipo")
+       rest_hap = st.text_input("Hora de Apertura (Ej. 08:00)", value="08:00", key="reg_rest_hap")
+       rest_hci = st.text_input("Hora de Cierre (Ej. 23:59)", value="23:59", key="reg_rest_hci")
+       st.write("Usuario:", rest_user)
+       st.write("Pass:", rest_pass)
+       st.write("Dirección:", rest_dir)
+       st.write("Teléfono:", rest_tel)
+       st.write("Tipo:", rest_tipo)
+       if st.button("Registrar mi Restaurante"):
+
+            if rest_user and rest_pass:
+
+                exito, mensaje = registrar_restaurante(
+                    nombre_usuario=rest_user,
+                    password=rest_pass,
+                    nombre_restaurante=rest_user,
+                    direccion=rest_dir,
+                    telefono=rest_tel,
+                    categoria=rest_tipo if rest_tipo else "General",
+                    tipo_cocina=rest_tipo if rest_tipo else "General",
+                    hora_apertura=rest_hap,
+                    hora_cierre=rest_hci
                 )
+
                 if exito:
-                    try:
-                        con_r = obtener_conexion()
-                        cur_r = con_r.cursor()
-                        cur_r.execute("""
-                            INSERT INTO restaurantes (nombre, direccion, tipo_cocina, hora_apertura, hora_cierre, categoria, telefono)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """, (rest_user, rest_dir, rest_tipo if rest_tipo else 'General', rest_hap, rest_hci, rest_tipo,rest_tel))
-                        con_r.commit()
-                        con_r.close()
-                        
-                        st.success("¡Restaurante registrado con éxito! Ya puedes iniciar sesión en la pestaña 'Iniciar Sesión'.")
-                    except Exception as e:
-                        st.error(f"Usuario creado, pero hubo un error al registrar el local: {e}")
+                    st.success(
+                        "¡Restaurante registrado con éxito! Ya puedes iniciar sesión."
+                    )
                 else:
                     st.error(mensaje)
+
             else:
                 st.warning("Por favor, complete los campos obligatorios.")
 
@@ -706,16 +892,30 @@ else:
                 
                 if btn_crear_privilegiado:
                     if nombre_personal and correo_personal and pass_personal:
-                        exito, mensaje = registrar_usuario_directo(
-    nombre_personal,
-    correo_personal,
-    pass_personal,
-    rol_seleccionado
-)
+
+                        if rol_seleccionado == "Repartidor":
+                            exito, mensaje = registrar_repartidor(
+                                nombre_personal,
+                                tel_personal,
+                                correo_personal,
+                                pass_personal
+                            )
+
+                        elif rol_seleccionado == "Administrador":
+                            exito, mensaje = registrar_Administrador(
+                                nombre_personal,
+                                tel_personal,
+                                correo_personal,
+                                pass_personal
+                            )
+
                         if exito:
-                            st.success(f"✅ ¡Cuenta de tipo '{rol_seleccionado}' creada con éxito para {nombre_personal}!")
+                            st.success(
+                                f"✅ ¡Cuenta de tipo '{rol_seleccionado}' creada con éxito para {nombre_personal}!"
+                            )
                         else:
                             st.error(mensaje)
+
                     else:
                         st.warning("Por favor, complete los campos obligatorios.")
 
